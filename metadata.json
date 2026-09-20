@@ -1,0 +1,6 @@
+{
+  "name": "FRM MasterPrep",
+  "description": "Offline-first study companion for GARP® FRM Part I & Part II with curriculum tracker, unit test marks, Keep-style revisit checklist, completion analytics, SM-2 flashcards, formulas, and Gemini AI tutor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

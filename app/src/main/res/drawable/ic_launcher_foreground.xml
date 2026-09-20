@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Shield Silhouette -->
+    <path
+        android:pathData="M54,23 L77,32 C77,53 67,69 54,77 C41,69 31,53 31,32 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="31"
+                android:startY="23"
+                android:endX="77"
+                android:endY="77"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#38BDF8" />
+                <item android:offset="0.4" android:color="#2563EB" />
+                <item android:offset="1.0" android:color="#1D4ED8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner Shield Inset for depth -->
+    <path
+        android:pathData="M54,27 L73,34.5 C73,51.5 64.5,65 54,72 C43.5,65 35,51.5 35,34.5 Z"
+        android:fillColor="#0F172A" />
+    <!-- Sigma symbol (Greek Sigma for Volatility & Summation) in Gold -->
+    <path
+        android:pathData="M43,37 L65,37 L65,41 L53,50 L65,59 L65,63 L43,63 L43,59 L56,50 L43,41 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="43"
+                android:startY="37"
+                android:endX="65"
+                android:endY="63"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FDE047" />
+                <item android:offset="1.0" android:color="#F59E0B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Small analytical delta / star accent above shield or at bottom -->
+    <path
+        android:pathData="M54,78 L56,82 L60,82 L57,84.5 L58,88.5 L54,86 L50,88.5 L51,84.5 L48,82 L52,82 Z"
+        android:fillColor="#FBBF24" />
+</vector>
