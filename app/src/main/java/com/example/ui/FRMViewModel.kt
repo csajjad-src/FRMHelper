@@ -78,7 +78,8 @@ class FRMViewModel(application: Application) : AndroidViewModel(application) {
         flashcardProgressDao = db.flashcardProgressDao(),
         mockExamDao = db.mockExamDao(),
         appSettingsDao = db.appSettingsDao(),
-        topicRevisitDao = db.topicRevisitDao()
+        topicRevisitDao = db.topicRevisitDao(),
+        unitTestRecordDao = db.unitTestRecordDao()
     )
     val biometricAuthManager = BiometricAuthManager(application)
     private val geminiChatService = GeminiChatService()
@@ -446,9 +447,34 @@ class FRMViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun recordChapterUnitTest(chapterId: String, score: Int, maxScore: Int) {
+    fun recordChapterUnitTest(
+        chapterId: String,
+        score: Int,
+        maxScore: Int,
+        provider: String = "GARP Official",
+        notes: String = ""
+    ) {
         viewModelScope.launch {
-            repository.recordChapterUnitTest(chapterId, score, maxScore)
+            repository.recordChapterUnitTest(chapterId, score, maxScore, provider, notes)
+        }
+    }
+
+    fun addChapterUnitTest(
+        chapterId: String,
+        provider: String,
+        score: Int,
+        maxScore: Int,
+        dateMillis: Long = System.currentTimeMillis(),
+        notes: String = ""
+    ) {
+        viewModelScope.launch {
+            repository.addChapterUnitTest(chapterId, provider, score, maxScore, dateMillis, notes)
+        }
+    }
+
+    fun deleteChapterUnitTest(testId: Long) {
+        viewModelScope.launch {
+            repository.deleteChapterUnitTest(testId)
         }
     }
 

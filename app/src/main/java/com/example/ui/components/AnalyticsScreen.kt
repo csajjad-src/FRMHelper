@@ -57,9 +57,12 @@ import com.example.ui.theme.QuartileQ1Green
 import com.example.ui.theme.QuartileQ2Blue
 import com.example.ui.theme.QuartileQ3Orange
 import com.example.ui.theme.QuartileQ4Red
-import com.example.ui.theme.SapphireBlue
-import com.example.ui.theme.SoftBlueContainer
-import java.util.Locale
+import com.example.ui.theme.PartIContainer
+import com.example.ui.theme.PartIElectric
+import com.example.ui.theme.PartIPrimary
+import com.example.ui.theme.PartIIContainer
+import com.example.ui.theme.PartIIPrimary
+import com.example.ui.theme.PartIIViolet
 
 @Composable
 fun AnalyticsScreen(
@@ -405,13 +408,13 @@ fun AnalyticsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Domain by Domain Mastery Breakdown
+        // Bookwise & Domain Performance Analytics Breakdown
         Text(
-            text = "Curriculum Domain Mastery",
+            text = "Bookwise Performance Analytics",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         scopedBooks.forEach { book ->
             val bookChapters = book.chapters
@@ -419,16 +422,30 @@ fun AnalyticsScreen(
             val bDone = bookChapters.count { it.isCompleted }
             val bPct = if (bTotal > 0) (bDone.toDouble() / bTotal.toDouble()) * 100.0 else 0.0
 
-            val bTests = bookChapters.filter { it.unitTestScore != null && (it.unitTestMaxScore ?: 0) > 0 }
-            val bAvgTest = if (bTests.isNotEmpty()) bTests.mapNotNull { it.unitTestPercentage }.average() else null
+            val isPartI = book.part == ExamPart.PART_I
+            val bookPrimaryColor = if (isPartI) PartIElectric else PartIIViolet
+            val bookContainerColor = if (isPartI) PartIContainer else PartIIContainer
+
+            // Collect all test records across chapters in this book
+            val allBookTestRecords = bookChapters.flatMap { it.testRecords }
+            val totalBookTestCount = allBookTestRecords.size
+            val bookAvgTestScore = if (allBookTestRecords.isNotEmpty()) {
+                allBookTestRecords.map { it.percentage }.average()
+            } else if (bookChapters.any { it.unitTestScore != null }) {
+                bookChapters.mapNotNull { it.unitTestPercentage }.average()
+            } else null
+
+            val bestBookScore = allBookTestRecords.maxOfOrNull { it.percentage }
+            val lowBookScore = allBookTestRecords.minOfOrNull { it.percentage }
 
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .padding(vertical = 6.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                border = BorderStroke(1.dp, bookPrimaryColor.copy(alpha = 0.25f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
@@ -442,34 +459,43 @@ fun AnalyticsScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = SoftBlueContainer
+                                color = bookContainerColor
                             ) {
                                 Text(
                                     text = book.code,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = SapphireBlue
+                                        color = bookPrimaryColor
                                     ),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = book.title,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = book.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = "${book.part.shortCode} • Weight: ${book.weightPercentage}% • $bDone/$bTotal Readings Done",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 11.sp
+                                    )
+                                )
+                            }
                         }
 
                         Text(
-                            text = "$bDone/$bTotal Done (${bPct.toInt()}%)",
-                            style = MaterialTheme.typography.labelMedium.copy(
+                            text = "${bPct.toInt()}%",
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = if (bDone == bTotal) QuartileQ1Green else ElectricBlue
+                                color = if (bDone == bTotal) QuartileQ1Green else bookPrimaryColor
                             )
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     LinearProgressIndicator(
                         progress = { (bPct / 100.0).toFloat().coerceIn(0f, 1f) },
@@ -477,35 +503,180 @@ fun AnalyticsScreen(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
-                        color = if (bDone == bTotal) QuartileQ1Green else ElectricBlue,
+                        color = if (bDone == bTotal) QuartileQ1Green else bookPrimaryColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
 
-                    if (bAvgTest != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Book Test Performance Stats Row
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Unit Test Avg (${bTests.size} tests)",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Column {
+                                Text(
+                                    text = "Test Attempts: $totalBookTestCount recorded",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 )
-                            )
-                            Text(
-                                text = String.format(Locale.US, "%.1f%%", bAvgTest),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
+                                if (bestBookScore != null && lowBookScore != null) {
+                                    Text(
+                                        text = "Score Range: ${lowBookScore.toInt()}% – ${bestBookScore.toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    )
+                                }
+                            }
+
+                            if (bookAvgTestScore != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
                                     color = when {
-                                        bAvgTest >= 70.0 -> QuartileQ1Green
-                                        bAvgTest >= 60.0 -> QuartileQ2Blue
-                                        else -> QuartileQ4Red
+                                        bookAvgTestScore >= 70.0 -> QuartileQ1Green.copy(alpha = 0.15f)
+                                        bookAvgTestScore >= 60.0 -> QuartileQ2Blue.copy(alpha = 0.15f)
+                                        else -> QuartileQ4Red.copy(alpha = 0.15f)
                                     }
+                                ) {
+                                    Text(
+                                        text = "Avg: ${String.format(Locale.US, "%.1f%%", bookAvgTestScore)}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                bookAvgTestScore >= 70.0 -> QuartileQ1Green
+                                                bookAvgTestScore >= 60.0 -> QuartileQ2Blue
+                                                else -> QuartileQ4Red
+                                            }
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = "No tests yet",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Chapterwise Performance Table
+        Text(
+            text = "Chapterwise Diagnostics Summary",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                allChapters.forEachIndexed { idx, ch ->
+                    val avgPct = ch.unitTestPercentage
+                    val attemptsCount = ch.testRecords.size
+                    val latestProvider = ch.latestTestRecord?.provider
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = if (ch.part == ExamPart.PART_I) PartIContainer else PartIIContainer
+                                ) {
+                                    Text(
+                                        text = ch.bookCode,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.sp,
+                                            color = if (ch.part == ExamPart.PART_I) PartIElectric else PartIIViolet
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "R${ch.readingNumber}: ${ch.title}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                            if (latestProvider != null || attemptsCount > 0) {
+                                Text(
+                                    text = "$attemptsCount attempt(s) • Latest: ${latestProvider ?: "GARP"}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
+
+                        if (avgPct != null) {
+                            val q = ch.unitTestQuartile
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = when (q) {
+                                    ScoreQuartile.Q1_EXCELLENT -> QuartileQ1Green
+                                    ScoreQuartile.Q2_GOOD -> QuartileQ2Blue
+                                    ScoreQuartile.Q3_AT_RISK -> QuartileQ3Orange
+                                    else -> QuartileQ4Red
+                                }
+                            ) {
+                                Text(
+                                    text = "${avgPct.toInt()}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Pending",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = MaterialTheme.colorScheme.outline
                                 )
                             )
                         }
+                    }
+
+                    if (idx < allChapters.size - 1) {
+                        androidx.compose.material3.HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+                            thickness = 1.dp,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
                     }
                 }
             }

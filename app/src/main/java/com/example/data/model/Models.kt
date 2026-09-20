@@ -20,6 +20,22 @@ data class CurriculumBook(
     val chapters: List<Chapter>
 )
 
+data class UnitTestRecord(
+    val id: Long = 0L,
+    val chapterId: String,
+    val provider: String = "GARP Official",
+    val dateMillis: Long = System.currentTimeMillis(),
+    val score: Int,
+    val maxScore: Int,
+    val notes: String = ""
+) {
+    val percentage: Double
+        get() = if (maxScore > 0) (score.toDouble() / maxScore.toDouble()) * 100.0 else 0.0
+
+    val quartile: ScoreQuartile
+        get() = ScoreQuartile.fromPercentage(percentage)
+}
+
 data class Chapter(
     val id: String,
     val bookId: String,
@@ -33,18 +49,29 @@ data class Chapter(
     val isStarred: Boolean = false,
     val unitTestScore: Int? = null,
     val unitTestMaxScore: Int? = null,
-    val unitTestDateMillis: Long? = null
+    val unitTestDateMillis: Long? = null,
+    val testRecords: List<UnitTestRecord> = emptyList()
 ) {
     val isCompleted: Boolean
         get() = coreReadingDone && flashcardsMastered && practiceSolved
 
     val unitTestPercentage: Double?
-        get() = if (unitTestScore != null && (unitTestMaxScore ?: 0) > 0) {
-            (unitTestScore.toDouble() / (unitTestMaxScore ?: 1).toDouble()) * 100.0
-        } else null
+        get() = when {
+            testRecords.isNotEmpty() -> testRecords.map { it.percentage }.average()
+            unitTestScore != null && (unitTestMaxScore ?: 0) > 0 -> {
+                (unitTestScore.toDouble() / (unitTestMaxScore ?: 1).toDouble()) * 100.0
+            }
+            else -> null
+        }
 
     val unitTestQuartile: ScoreQuartile?
         get() = unitTestPercentage?.let { ScoreQuartile.fromPercentage(it) }
+
+    val latestTestRecord: UnitTestRecord?
+        get() = testRecords.maxByOrNull { it.dateMillis }
+
+    val bestTestRecord: UnitTestRecord?
+        get() = testRecords.maxByOrNull { it.percentage }
 }
 
 data class RevisitChecklistItem(

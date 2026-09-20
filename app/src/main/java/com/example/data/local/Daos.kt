@@ -82,3 +82,25 @@ interface TopicRevisitDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface UnitTestRecordDao {
+    @Query("SELECT * FROM chapter_unit_tests ORDER BY dateMillis DESC")
+    fun getAllUnitTestRecords(): Flow<List<UnitTestRecordEntity>>
+
+    @Query("SELECT * FROM chapter_unit_tests WHERE chapterId = :chapterId ORDER BY dateMillis DESC")
+    fun getTestRecordsForChapter(chapterId: String): Flow<List<UnitTestRecordEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: UnitTestRecordEntity): Long
+
+    @Query("DELETE FROM chapter_unit_tests WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM chapter_unit_tests WHERE chapterId = :chapterId")
+    suspend fun deleteByChapterId(chapterId: String)
+
+    @Query("DELETE FROM chapter_unit_tests")
+    suspend fun clearAll()
+}
+
+

@@ -35,7 +35,8 @@ class FRMRepository(
     private val flashcardProgressDao: FlashcardProgressDao,
     private val mockExamDao: MockExamDao,
     private val appSettingsDao: AppSettingsDao,
-    private val topicRevisitDao: TopicRevisitDao
+    private val topicRevisitDao: TopicRevisitDao,
+    private val unitTestRecordDao: UnitTestRecordDao
 ) {
     val settingsFlow: Flow<AppSettingsEntity> = appSettingsDao.getSettings().combine(
         chapterProgressDao.getAllProgress()
@@ -52,11 +53,29 @@ class FRMRepository(
         )
     }
 
-    val booksFlow: Flow<List<CurriculumBook>> = chapterProgressDao.getAllProgress().combine(settingsFlow) { progressList, _ ->
+    val booksFlow: Flow<List<CurriculumBook>> = combine(
+        chapterProgressDao.getAllProgress(),
+        unitTestRecordDao.getAllUnitTestRecords(),
+        settingsFlow
+    ) { progressList, testRecordList, _ ->
         val progressMap = progressList.associateBy { it.chapterId }
+        val testsGroupedByChapter = testRecordList.groupBy { it.chapterId }
+
         CurriculumData.books.map { book ->
             val enrichedChapters = book.chapters.map { ch ->
                 val pr = progressMap[ch.id]
+                val testsForChapter = testsGroupedByChapter[ch.id]?.map { t ->
+                    com.example.data.model.UnitTestRecord(
+                        id = t.id,
+                        chapterId = t.chapterId,
+                        provider = t.provider,
+                        dateMillis = t.dateMillis,
+                        score = t.score,
+                        maxScore = t.maxScore,
+                        notes = t.notes
+                    )
+                } ?: emptyList()
+
                 ch.copy(
                     coreReadingDone = pr?.readingCompleted ?: false,
                     flashcardsMastered = pr?.flashcardsMastered ?: false,
@@ -64,7 +83,8 @@ class FRMRepository(
                     isStarred = pr?.isStarred ?: false,
                     unitTestScore = pr?.unitTestScore,
                     unitTestMaxScore = pr?.unitTestMaxScore,
-                    unitTestDateMillis = pr?.unitTestDateMillis
+                    unitTestDateMillis = pr?.unitTestDateMillis,
+                    testRecords = testsForChapter
                 )
             }
             book.copy(chapters = enrichedChapters)
@@ -185,18 +205,50 @@ class FRMRepository(
         appSettingsDao.insertOrUpdate(updated)
     }
 
-    suspend fun recordChapterUnitTest(chapterId: String, score: Int, maxScore: Int) {
+    suspend fun recordChapterUnitTest(
+        chapterId: String,
+        score: Int,
+        maxScore: Int,
+        provider: String = "GARP Official",
+        notes: String = ""
+    ) {
+        addChapterUnitTest(chapterId, provider, score, maxScore, System.currentTimeMillis(), notes)
+    }
+
+    suspend fun addChapterUnitTest(
+        chapterId: String,
+        provider: String,
+        score: Int,
+        maxScore: Int,
+        dateMillis: Long = System.currentTimeMillis(),
+        notes: String = ""
+    ) {
+        val testEntity = com.example.data.local.UnitTestRecordEntity(
+            chapterId = chapterId,
+            provider = provider,
+            dateMillis = dateMillis,
+            score = score,
+            maxScore = maxScore,
+            notes = notes
+        )
+        unitTestRecordDao.insert(testEntity)
+
         val current = chapterProgressDao.getAllProgress().firstOrNull()?.find { it.chapterId == chapterId }
             ?: ChapterProgressEntity(chapterId = chapterId)
         val updated = current.copy(
             unitTestScore = score,
             unitTestMaxScore = maxScore,
-            unitTestDateMillis = System.currentTimeMillis()
+            unitTestDateMillis = dateMillis
         )
         chapterProgressDao.insertOrUpdate(updated)
     }
 
+    suspend fun deleteChapterUnitTest(testId: Long) {
+        unitTestRecordDao.deleteById(testId)
+    }
+
     suspend fun clearChapterUnitTest(chapterId: String) {
+        unitTestRecordDao.deleteByChapterId(chapterId)
         val current = chapterProgressDao.getAllProgress().firstOrNull()?.find { it.chapterId == chapterId }
             ?: return
         val updated = current.copy(
@@ -553,6 +605,7 @@ class FRMRepository(
         chapterProgressDao.clearAll()
         flashcardProgressDao.clearAll()
         mockExamDao.clearAll()
+        unitTestRecordDao.clearAll()
         appSettingsDao.clearAll()
         appSettingsDao.insertOrUpdate(
             AppSettingsEntity(

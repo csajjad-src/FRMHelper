@@ -59,6 +59,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+import com.example.ui.theme.PartIElectric
+import com.example.ui.theme.PartIIViolet
+
 @Composable
 fun PacingBanner(
     activePart: ExamPart,
@@ -93,13 +96,24 @@ fun PacingBanner(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(SoftBlueContainer, CircleShape),
+                            .background(
+                                color = when (activePart) {
+                                    ExamPart.PART_I -> PartIElectric.copy(alpha = 0.12f)
+                                    ExamPart.PART_II -> PartIIViolet.copy(alpha = 0.12f)
+                                    else -> SoftBlueContainer
+                                },
+                                shape = CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Speed,
                             contentDescription = "Pacing Engine",
-                            tint = ElectricBlue,
+                            tint = when (activePart) {
+                                ExamPart.PART_I -> PartIElectric
+                                ExamPart.PART_II -> PartIIViolet
+                                else -> ElectricBlue
+                            },
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -124,7 +138,7 @@ fun PacingBanner(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Mode Selector Pill Tabs
+            // Mode Selector Pill Tabs with distinct L1 vs L2 colors
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -136,22 +150,25 @@ fun PacingBanner(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 ExamModeTabItem(
-                    label = "Part I",
+                    label = "Part I (L1)",
                     isSelected = activePart == ExamPart.PART_I,
+                    activeColor = PartIElectric,
                     onClick = { onSelectExamMode(ExamPart.PART_I) },
                     modifier = Modifier.weight(1f)
                 )
                 ExamModeTabItem(
-                    label = "Part II",
+                    label = "Part II (L2)",
                     isSelected = activePart == ExamPart.PART_II,
+                    activeColor = PartIIViolet,
                     onClick = { onSelectExamMode(ExamPart.PART_II) },
                     modifier = Modifier.weight(1f)
                 )
                 ExamModeTabItem(
-                    label = "Combined (Both)",
+                    label = "Combined",
                     isSelected = activePart == ExamPart.COMBINED,
+                    activeColor = ElectricBlue,
                     onClick = { onSelectExamMode(ExamPart.COMBINED) },
-                    modifier = Modifier.weight(1.3f)
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -165,18 +182,26 @@ fun PacingBanner(
                 CountdownCardItem(
                     title = "Part I Sitting",
                     metrics = pacingPartI,
+                    themeColor = PartIElectric,
                     isCurrentActive = activePart == ExamPart.PART_I || activePart == ExamPart.COMBINED,
                     modifier = Modifier.weight(1f)
                 )
                 CountdownCardItem(
                     title = "Part II Sitting",
                     metrics = pacingPartII,
+                    themeColor = PartIIViolet,
                     isCurrentActive = activePart == ExamPart.PART_II || activePart == ExamPart.COMBINED,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             if (activePacing != null) {
+                val activeThemeColor = when (activePart) {
+                    ExamPart.PART_I -> PartIElectric
+                    ExamPart.PART_II -> PartIIViolet
+                    else -> ElectricBlue
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Progress Bar & Unfinished count
@@ -202,7 +227,7 @@ fun PacingBanner(
                             text = "${activePacing.completionPercentage.toInt()}%",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = ElectricBlue
+                                color = activeThemeColor
                             )
                         )
                     }
@@ -215,7 +240,7 @@ fun PacingBanner(
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = ElectricBlue,
+                        color = activeThemeColor,
                         trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                     )
 
@@ -253,13 +278,14 @@ fun PacingBanner(
 private fun ExamModeTabItem(
     label: String,
     isSelected: Boolean,
+    activeColor: Color = ElectricBlue,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isSelected) ElectricBlue else Color.Transparent)
+            .background(if (isSelected) activeColor else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -278,6 +304,7 @@ private fun ExamModeTabItem(
 private fun CountdownCardItem(
     title: String,
     metrics: PacingMetrics?,
+    themeColor: Color = ElectricBlue,
     isCurrentActive: Boolean,
     modifier: Modifier = Modifier
 ) {

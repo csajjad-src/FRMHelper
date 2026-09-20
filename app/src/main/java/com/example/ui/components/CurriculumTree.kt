@@ -83,6 +83,14 @@ import com.example.ui.theme.SapphireBlue
 import com.example.ui.theme.SoftBlueContainer
 import java.util.Locale
 
+import com.example.data.model.UnitTestRecord
+import com.example.ui.theme.PartIContainer
+import com.example.ui.theme.PartIElectric
+import com.example.ui.theme.PartIPrimary
+import com.example.ui.theme.PartIIContainer
+import com.example.ui.theme.PartIIPrimary
+import com.example.ui.theme.PartIIViolet
+
 @Composable
 fun CurriculumTree(
     books: List<CurriculumBook>,
@@ -94,6 +102,8 @@ fun CurriculumTree(
     onToggleSubTask: (String, Int) -> Unit,
     onToggleChapterStarred: (String) -> Unit,
     onRecordUnitTest: (String, Int, Int) -> Unit = { _, _, _ -> },
+    onAddUnitTest: (String, String, Int, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onDeleteUnitTest: (Long) -> Unit = {},
     onClearUnitTest: (String) -> Unit = {},
     onAddToRevisit: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
@@ -232,6 +242,10 @@ fun CurriculumTree(
                 val completedInBook = book.chapters.count { it.isCompleted }
                 val bookProgressPct = if (totalChapters > 0) (completedInBook.toDouble() / totalChapters.toDouble()) * 100.0 else 0.0
 
+                val isPartI = book.part == ExamPart.PART_I
+                val primaryThemeColor = if (isPartI) PartIElectric else PartIIViolet
+                val containerThemeColor = if (isPartI) PartIContainer else PartIIContainer
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -241,7 +255,8 @@ fun CurriculumTree(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    border = BorderStroke(1.dp, primaryThemeColor.copy(alpha = 0.25f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -266,14 +281,14 @@ fun CurriculumTree(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .background(ElectricBlue.copy(alpha = 0.1f), CircleShape),
+                                        .background(containerThemeColor, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = book.code,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = ElectricBlue
+                                            color = primaryThemeColor
                                         )
                                     )
                                 }
@@ -303,7 +318,7 @@ fun CurriculumTree(
                                     text = "${bookProgressPct.toInt()}%",
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = if (completedInBook == totalChapters) QuartileQ1Green else ElectricBlue
+                                        color = if (completedInBook == totalChapters) QuartileQ1Green else primaryThemeColor
                                     )
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -320,8 +335,8 @@ fun CurriculumTree(
                             progress = { (bookProgressPct / 100.0).toFloat().coerceIn(0f, 1f) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(3.dp),
-                            color = if (completedInBook == totalChapters) QuartileQ1Green else ElectricBlue,
+                                .height(3.5.dp),
+                            color = if (completedInBook == totalChapters) QuartileQ1Green else primaryThemeColor,
                             trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                         )
 
@@ -365,14 +380,16 @@ fun CurriculumTree(
         }
     }
 
-    // Unit Test Record Dialog
+    // Unit Test Record Dialog with multi-test support
     selectedChapterForTest?.let { chapter ->
         UnitTestScoreDialog(
             chapter = chapter,
             onDismiss = { selectedChapterForTest = null },
-            onSave = { score, maxScore ->
-                onRecordUnitTest(chapter.id, score, maxScore)
-                selectedChapterForTest = null
+            onSave = { provider, score, maxScore, notes ->
+                onAddUnitTest(chapter.id, provider, score, maxScore, notes)
+            },
+            onDeleteTest = { testId ->
+                onDeleteUnitTest(testId)
             }
         )
     }
@@ -655,113 +672,286 @@ private fun ChapterItemRow(
 fun UnitTestScoreDialog(
     chapter: Chapter,
     onDismiss: () -> Unit,
-    onSave: (Int, Int) -> Unit
+    onSave: (String, Int, Int, String) -> Unit,
+    onDeleteTest: (Long) -> Unit
 ) {
-    var scoreText by remember { mutableStateOf(chapter.unitTestScore?.toString() ?: "") }
-    var maxScoreText by remember { mutableStateOf(chapter.unitTestMaxScore?.toString() ?: "20") }
+    val providers = listOf("GARP Official", "Schweser", "Bionic Turtle", "AnalystPrep", "Wiley", "Other")
+    var selectedProvider by remember { mutableStateOf(providers[0]) }
+    var scoreText by remember { mutableStateOf("") }
+    var maxScoreText by remember { mutableStateOf("20") }
+    var notesText by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isAddingNew by remember { mutableStateOf(chapter.testRecords.isEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(
-                text = "Record Unit Test Marks",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-            )
+            Column {
+                Text(
+                    text = "Unit Test Analytics & Attempts",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    text = "R${chapter.readingNumber}: ${chapter.title}",
+                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+            }
         },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Chapter: R${chapter.readingNumber} - ${chapter.title}",
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = scoreText,
-                        onValueChange = {
-                            scoreText = it.filter { char -> char.isDigit() }
-                            errorMsg = null
-                        },
-                        label = { Text("Score Obtained") },
-                        placeholder = { Text("e.g. 16") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
+                // Existing test records history list
+                if (chapter.testRecords.isNotEmpty()) {
+                    Text(
+                        text = "Recorded Test Attempts (${chapter.testRecords.size}):",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                     )
 
-                    OutlinedTextField(
-                        value = maxScoreText,
-                        onValueChange = {
-                            maxScoreText = it.filter { char -> char.isDigit() }
-                            errorMsg = null
-                        },
-                        label = { Text("Max Score") },
-                        placeholder = { Text("e.g. 20") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
-
-                // Quick score preview and quartile indicator
-                val score = scoreText.toIntOrNull()
-                val maxScore = maxScoreText.toIntOrNull()
-                if (score != null && maxScore != null && maxScore > 0) {
-                    val pct = (score.toDouble() / maxScore.toDouble()) * 100.0
-                    val quartile = ScoreQuartile.fromPercentage(pct)
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(quartile.colorHex).copy(alpha = 0.15f),
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Percentage: ${String.format(Locale.US, "%.1f%%", pct)}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = quartile.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(quartile.colorHex)
-                                )
-                            )
+                        chapter.testRecords.forEach { record ->
+                            val q = record.quartile
+                            val qColor = Color(q.colorHex)
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, qColor.copy(alpha = 0.3f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = ElectricBlue.copy(alpha = 0.12f)
+                                            ) {
+                                                Text(
+                                                    text = record.provider,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = ElectricBlue
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "${record.score}/${record.maxScore} (${record.percentage.toInt()}%)",
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                                            )
+                                        }
+                                        if (record.notes.isNotBlank()) {
+                                            Text(
+                                                text = record.notes,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            )
+                                        }
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = qColor
+                                        ) {
+                                            Text(
+                                                text = when (q) {
+                                                    ScoreQuartile.Q1_EXCELLENT -> "Q1"
+                                                    ScoreQuartile.Q2_GOOD -> "Q2"
+                                                    ScoreQuartile.Q3_AT_RISK -> "Q3"
+                                                    else -> "Q4"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onDeleteTest(record.id) },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Delete Test",
+                                                tint = QuartileQ4Red,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                errorMsg?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (!isAddingNew && chapter.testRecords.isNotEmpty()) {
+                    Button(
+                        onClick = { isAddingNew = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Grade, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Add Another Test Attempt")
+                    }
+                }
+
+                if (isAddingNew) {
+                    Text(
+                        text = "Add New Test Attempt:",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+
+                    // Provider chip selector
+                    Column {
+                        Text("Select Provider:", style = MaterialTheme.typography.labelSmall)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            providers.take(3).forEach { p ->
+                                FilterChip(
+                                    selected = selectedProvider == p,
+                                    onClick = { selectedProvider = p },
+                                    label = { Text(p, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            providers.drop(3).forEach { p ->
+                                FilterChip(
+                                    selected = selectedProvider == p,
+                                    onClick = { selectedProvider = p },
+                                    label = { Text(p, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = scoreText,
+                            onValueChange = {
+                                scoreText = it.filter { char -> char.isDigit() }
+                                errorMsg = null
+                            },
+                            label = { Text("Score") },
+                            placeholder = { Text("16") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
+                            value = maxScoreText,
+                            onValueChange = {
+                                maxScoreText = it.filter { char -> char.isDigit() }
+                                errorMsg = null
+                            },
+                            label = { Text("Max") },
+                            placeholder = { Text("20") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        label = { Text("Notes / Topic Focus (Optional)") },
+                        placeholder = { Text("e.g. Weak on Vasicek rate model derivation") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    // Quick score preview and quartile indicator
+                    val score = scoreText.toIntOrNull()
+                    val maxScore = maxScoreText.toIntOrNull()
+                    if (score != null && maxScore != null && maxScore > 0) {
+                        val pct = (score.toDouble() / maxScore.toDouble()) * 100.0
+                        val quartile = ScoreQuartile.fromPercentage(pct)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(quartile.colorHex).copy(alpha = 0.15f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Percentage: ${String.format(Locale.US, "%.1f%%", pct)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = quartile.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(quartile.colorHex)
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    errorMsg?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    val s = scoreText.toIntOrNull()
-                    val m = maxScoreText.toIntOrNull()
-                    if (s == null || m == null || m <= 0 || s > m) {
-                        errorMsg = "Please enter valid marks (score cannot exceed max score)."
-                    } else {
-                        onSave(s, m)
+            if (isAddingNew) {
+                Button(
+                    onClick = {
+                        val s = scoreText.toIntOrNull()
+                        val m = maxScoreText.toIntOrNull()
+                        if (s == null || m == null || m <= 0 || s > m) {
+                            errorMsg = "Please enter valid score (score cannot exceed max)."
+                        } else {
+                            onSave(selectedProvider, s, m, notesText)
+                            isAddingNew = false
+                            scoreText = ""
+                        }
                     }
+                ) {
+                    Text("Save Attempt")
                 }
-            ) {
-                Text("Save Marks")
+            } else {
+                Button(onClick = onDismiss) {
+                    Text("Done")
+                }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Close")
             }
         }
     )

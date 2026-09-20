@@ -20,6 +20,20 @@ val QuartileQ2Yellow = Color(0xFFF59E0B)
 val QuartileQ3Orange = Color(0xFFF97316)
 val QuartileQ4Red = Color(0xFFEF4444)
 
+// Part I (L1) Color Palette - Deep Cobalt & Electric Cyan
+val PartIPrimary = Color(0xFF1E40AF)
+val PartIElectric = Color(0xFF2563EB)
+val PartIAccent = Color(0xFF0284C7)
+val PartIContainer = Color(0xFFDBEAFE)
+val PartIBorder = Color(0xFF93C5FD)
+
+// Part II (L2) Color Palette - Royal Amethyst & Emerald Violet
+val PartIIPrimary = Color(0xFF6D28D9)
+val PartIIViolet = Color(0xFF7C3AED)
+val PartIIAccent = Color(0xFF059669)
+val PartIIContainer = Color(0xFFEDE9FE)
+val PartIIBorder = Color(0xFFC4B5FD)
+
 val SlateBackground = Color(0xFFF8FAFC)
 val SlateSurface = Color(0xFFFFFFFF)
 val SlateBorder = Color(0xFFE2E8F0)

@@ -11,9 +11,10 @@ import androidx.room.RoomDatabase
         FlashcardProgressEntity::class,
         MockExamEntity::class,
         AppSettingsEntity::class,
-        TopicRevisitEntity::class
+        TopicRevisitEntity::class,
+        UnitTestRecordEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mockExamDao(): MockExamDao
     abstract fun appSettingsDao(): AppSettingsDao
     abstract fun topicRevisitDao(): TopicRevisitDao
+    abstract fun unitTestRecordDao(): UnitTestRecordDao
 
     companion object {
         @Volatile

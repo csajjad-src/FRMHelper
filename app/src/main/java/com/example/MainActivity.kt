@@ -331,6 +331,12 @@ fun FRMApp(
                                 onRecordUnitTest = { chapterId, score, maxScore ->
                                     viewModel.recordChapterUnitTest(chapterId, score, maxScore)
                                 },
+                                onAddUnitTest = { chapterId, provider, score, maxScore, notes ->
+                                    viewModel.addChapterUnitTest(chapterId, provider, score, maxScore, System.currentTimeMillis(), notes)
+                                },
+                                onDeleteUnitTest = { testId ->
+                                    viewModel.deleteChapterUnitTest(testId)
+                                },
                                 onClearUnitTest = { chapterId ->
                                     viewModel.clearChapterUnitTest(chapterId)
                                 },

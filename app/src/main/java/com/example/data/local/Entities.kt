@@ -4,6 +4,23 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.data.model.ScoreQuartile
 
+@Entity(tableName = "chapter_unit_tests")
+data class UnitTestRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val chapterId: String,
+    val provider: String = "GARP Official",
+    val dateMillis: Long = System.currentTimeMillis(),
+    val score: Int,
+    val maxScore: Int,
+    val notes: String = ""
+)
+
+val UnitTestRecordEntity.percentageScore: Double
+    get() = if (maxScore > 0) (score.toDouble() / maxScore.toDouble()) * 100.0 else 0.0
+
+val UnitTestRecordEntity.quartile: ScoreQuartile
+    get() = ScoreQuartile.fromPercentage(percentageScore)
+
 @Entity(tableName = "chapter_progress")
 data class ChapterProgressEntity(
     @PrimaryKey val chapterId: String,
@@ -69,3 +86,4 @@ data class AppSettingsEntity(
     val passcode: String = "1234",
     val checkedChecklistIds: String = ""
 )
+
